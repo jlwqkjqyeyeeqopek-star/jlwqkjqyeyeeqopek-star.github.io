@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>MonthClose: two files in, one finished file out</title>
+<style>
+  :root {
+    --ink: #1d2733;
+    --muted: #5b6775;
+    --line: #e3e6ea;
+    --bg: #fbfaf7;
+    --card: #ffffff;
+    --accent: #1f6f5c;
+    --accent-dark: #175646;
+    --accent-soft: #e8f2ee;
+    --warm: #f4efe6;
+    --neg: #9a3b2e;
+    --pos: #1f6f5c;
+    --amber-bg: #fbefcf;
+    --amber-ink: #7a5b1e;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  a { color: var(--accent-dark); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* header */
+  header { border-bottom: 1px solid var(--line); background: var(--bg); }
+  .nav { display: flex; align-items: center; justify-content: space-between; height: 68px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; color: var(--ink); text-decoration: none; }
+  .brand .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); position: relative; }
+  .brand .mark::before, .brand .mark::after { content: ""; position: absolute; background: #fff; border-radius: 2px; }
+  .brand .mark::before { left: 7px; top: 7px; width: 6px; height: 14px; opacity: .75; }
+  .brand .mark::after { left: 16px; top: 7px; width: 6px; height: 14px; }
+  .nav-links { display: flex; gap: 26px; align-items: center; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: 15px; }
+  .nav-links a.btn { color: #fff; }
+
+  .btn {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    text-decoration: none;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 12px 20px;
+    border: 0;
+    font-size: 16px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn.secondary { background: transparent; color: var(--ink); border: 1px solid #cfd5db; }
+  .btn.quiet { background: #fff; color: var(--ink); border: 1px solid #cfd5db; }
+
+  /* hero */
+  .hero { padding: 60px 0 64px; }
+  .hero-grid { display: grid; grid-template-columns: 1.02fr 1fr; gap: 52px; align-items: center; }
+  .status {
+    display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--amber-ink); background: var(--amber-bg); border: 1px solid #ecd9a3;
+    padding: 5px 12px; border-radius: 999px; margin-bottom: 18px;
+  }
+  .status .dot { width: 8px; height: 8px; border-radius: 50%; background: #c9922a; }
+  .status .sep { opacity: .55; font-weight: 400; }
+  h1 { font-size: 44px; line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 18px; }
+  .lead { font-size: 19px; color: #3b4653; margin: 0 0 26px; }
+  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .small-note { font-size: 14px; color: var(--muted); margin-top: 14px; }
+  .audience { font-size: 14px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+
+  /* flow visual: the three steps, shown once */
+  .flow {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px;
+    box-shadow: 0 10px 30px rgba(29,39,51,.06);
+  }
+  .flow-step { display: grid; grid-template-columns: 30px 1fr; gap: 12px; }
+  .flow-step .n {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff;
+    font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; margin-top: 1px;
+  }
+  .flow-step h3 { font-size: 16px; margin: 2px 0 2px; }
+  .flow-step p { margin: 0 0 12px; font-size: 14.5px; color: #3b4653; line-height: 1.5; }
+  .flow-step .files { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .flow-connector { margin-left: 14px; height: 18px; border-left: 2px solid #d6dce1; margin-top: 4px; margin-bottom: 8px; }
+  .file {
+    display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fff;
+  }
+  .file + .file { margin-top: 8px; }
+  .file .ico {
+    flex: 0 0 36px; height: 42px; border-radius: 6px; border: 1.5px solid #c9d0d7; background: #f7f8f9;
+    font-size: 10px; font-weight: 700; color: var(--muted); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px;
+  }
+  .file .ico.pdf { color: #a33a2a; border-color: #e3b9b1; background: #fdf4f2; }
+  .file .ico.xls { color: #1f6f5c; border-color: #b6d6cb; background: #f1f8f5; }
+  .file .ico.csv { color: #2b5d8a; border-color: #b8cde0; background: #f2f7fb; }
+  .file .name { font-weight: 600; font-size: 15px; line-height: 1.3; }
+  .file .meta { font-size: 13px; color: var(--muted); line-height: 1.35; }
+  .file > div:nth-child(2) { min-width: 0; }
+  .file.out { border: 1.5px solid var(--accent); background: #fbfffd; }
+  .file.out .tag { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--accent-dark); background: var(--accent-soft); padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+
+  /* sections */
+  section { padding: 60px 0; }
+  section.alt { background: #fff; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  h2 { font-size: 30px; line-height: 1.2; letter-spacing: -0.015em; margin: 0 0 14px; }
+  h3 { font-size: 18px; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 680px; }
+
+  /* note */
+  .note { max-width: 720px; }
+  .note p { margin: 0 0 14px; }
+  .note .sig { color: var(--muted); }
+  .note .ask { background: var(--warm); border-radius: 14px; padding: 16px 20px; margin: 20px 0 16px; }
+
+  /* who */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 26px 26px 18px; }
+  .panel.for { border-top: 4px solid var(--accent); }
+  .panel.not { border-top: 4px solid #c9b79a; background: #fffdf9; }
+  .panel ul { margin: 8px 0 0; padding: 0; list-style: none; }
+  .panel li { position: relative; padding: 8px 0 8px 28px; border-bottom: 1px solid #f0f1f3; }
+  .panel li:last-child { border-bottom: 0; }
+  .panel li::before { position: absolute; left: 0; top: 8px; font-weight: 700; }
+  .panel.for li::before { content: "✓"; color: var(--accent); }
+  .panel.not li::before { content: "–"; color: #9a8666; }
+
+  /* output */
+  .out-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 44px; align-items: start; }
+  .checks { margin: 0; padding: 0; list-style: none; }
+  .checks li { padding: 10px 0 10px 30px; position: relative; border-bottom: 1px solid var(--line); }
+  .checks li::before { content: "✓"; position: absolute; left: 0; top: 10px; color: var(--accent); font-weight: 700; }
+  .table-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .table-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); background: #f7f8f9; flex-wrap: wrap; }
+  .table-head .fname { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  .table-head .sample { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--amber-ink); background: var(--amber-bg); padding: 3px 8px; border-radius: 999px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 18px; border-bottom: 1px solid #eef0f2; }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; background: #fff; }
+  td.amt, th.amt { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.amt.neg { color: var(--neg); }
+  td.amt.pos { color: var(--pos); }
+  tr.added td { background: #f1f8f5; }
+  tr.fixed td { background: #fdf8ec; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 12px 18px; font-size: 13px; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--line); }
+  .legend .l-add::before { background: #f1f8f5; border-color: #b6d6cb; }
+  .legend .l-fix::before { background: #fdf8ec; border-color: #e6d3a3; }
+  .table-foot { padding: 0 18px 14px; font-size: 13px; color: var(--muted); }
+
+  /* privacy */
+  .privacy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .pcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .pcard p { margin: 0; color: #3b4653; font-size: 16px; }
+
+  /* quotes */
+  .quotes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  blockquote { margin: 0; background: var(--warm); border-radius: 16px; padding: 22px; font-size: 16px; }
+  blockquote p { margin: 0 0 12px; }
+  blockquote footer { font-size: 13px; color: var(--muted); }
+
+  /* founding */
+  .founding { background: #16352d; color: #eef5f2; border-radius: 22px; padding: 44px; }
+  .founding h2 { color: #fff; }
+  .founding .intro { color: #cfe0da; max-width: 760px; margin: 0 0 28px; }
+  .choices { display: grid; grid-template-columns: 1.25fr 1fr; gap: 22px; align-items: stretch; }
+  .choice { border-radius: 16px; padding: 26px; display: flex; flex-direction: column; }
+  .choice.primary { background: #fff; color: var(--ink); box-shadow: 0 12px 30px rgba(0,0,0,.18); }
+  .choice.secondary { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); color: #e3eeea; }
+  .choice .label { font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent-dark); margin: 0; }
+  .choice.secondary .label { color: #a9c9be; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .choice h3 { font-size: 21px; margin: 6px 0 6px; }
+  .choice.secondary h3 { font-size: 18px; color: #fff; }
+  .price { font-size: 44px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 0; line-height: 1.1; }
+  .price small { font-size: 17px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .choice ul { margin: 14px 0 18px; padding: 0; list-style: none; }
+  .choice li { padding: 5px 0 5px 26px; position: relative; }
+  .choice li::before { content: "✓"; position: absolute; left: 0; font-weight: 700; color: var(--accent); }
+  .choice.secondary li { color: #d6e6e0; }
+  .choice form { margin-top: auto; }
+  .choice label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .choice label .opt { font-weight: 400; color: var(--muted); }
+  .choice.secondary label .opt { color: #a9c9be; }
+  .choice input, .choice select {
+    width: 100%; padding: 11px 12px; border: 1px solid #cfd5db; border-radius: 10px; font-size: 16px;
+    font-family: inherit; margin-bottom: 12px; background: #fff; color: var(--ink);
+  }
+  .choice .btn { width: 100%; text-align: center; }
+  .choice .fine { font-size: 13.5px; margin: 12px 0 0; }
+  .choice.primary .fine { color: var(--muted); }
+  .choice.secondary .fine { color: #b9d3ca; }
+  .choice.secondary p.desc { margin: 6px 0 16px; color: #cfe0da; font-size: 15.5px; }
+
+  /* faq */
+  .faq { max-width: 800px; }
+  details { border-bottom: 1px solid var(--line); padding: 16px 0; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 17px; list-style: none; position: relative; padding-right: 28px; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "+"; position: absolute; right: 4px; top: -2px; font-size: 22px; color: var(--muted); font-weight: 400; }
+  details[open] summary::after { content: "–"; }
+  details p { margin: 10px 0 0; color: #3b4653; }
+
+  footer.site { padding: 36px 0 44px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); }
+  footer.site p { margin: 0 0 8px; }
+
+
+  /* worked example */
+  .ex-inputs { display: grid; grid-template-columns: 1fr 1.35fr; gap: 24px; align-items: start; }
+  .ex-inputs td.st { font-size: 13.5px; white-space: nowrap; }
+  .st-m { display: none; }
+  .ex-inputs td.st.ok { color: var(--muted); }
+  .ex-inputs td.st.bad { color: #8a3b2e; font-weight: 600; }
+  tr.dup td { background: #fbefed; }
+  tr.miss td { background: #f1f8f5; color: #2f5d4e; font-style: italic; font-size: 14px; }
+  .ex-arrow { text-align: center; font-size: 30px; color: var(--muted); margin: 18px 0 10px; }
+  .ex-out { display: grid; grid-template-columns: 1fr 1.15fr; gap: 44px; align-items: start; }
+  .ex-out h3 { margin: 0 0 8px; font-size: 21px; }
+
+  @media (max-width: 900px) {
+    .hero-grid, .out-grid, .ex-inputs, .ex-out { grid-template-columns: 1fr; }
+    .privacy, .quotes { grid-template-columns: 1fr; }
+    .two-col, .choices { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    body { font-size: 16px; }
+    .wrap { padding: 0 18px; }
+    .nav { height: 60px; }
+    .nav-links a:not(.btn) { display: none; }
+    .hero { padding: 32px 0 40px; }
+    h1 { font-size: 32px; }
+    .lead { font-size: 17px; }
+    section { padding: 42px 0; }
+    h2 { font-size: 25px; }
+    .flow { padding: 18px 16px; }
+    .flow-step { grid-template-columns: 26px 1fr; gap: 10px; }
+    .flow-step .n { width: 26px; height: 26px; font-size: 13px; }
+    .flow-connector { margin-left: 12px; }
+    .founding { padding: 28px 16px; border-radius: 18px; }
+    .choice { padding: 22px 18px; }
+    th, td { padding: 9px 12px; font-size: 14px; }
+    .ex-inputs th, .ex-inputs td { padding: 8px 8px; font-size: 13.5px; }
+    .ex-inputs .cmp { display: none; }
+    .ex-inputs .st-m { display: block; font-size: 12px; font-weight: 600; margin-top: 2px; }
+    .ex-inputs .st-m.bad { color: #8a3b2e; }
+    .ex-inputs tr.miss td { font-size: 12.5px; }
+    .table-head, .legend, .table-foot { padding-left: 12px; padding-right: 12px; }
+    .reg table { min-width: 0; font-size: 12.5px; }
+    .reg th, .reg td { padding: 7px 5px; }
+    .reg .memo, .reg .ref { display: none; }
+    .reg tr.miss td { font-size: 12px; font-style: italic; }
+    .stmt-top { padding: 12px; }
+    table.summary { min-width: 0; width: 100%; }
+    .cta-row .btn { width: 100%; text-align: center; }
+    .file.out { display: grid; grid-template-columns: 36px 1fr; }
+    .file.out .tag { grid-column: 2; justify-self: start; margin-left: 0; margin-top: 4px; }
+  }
+
+  /* v5 realistic example */
+  .ex-stack { display: grid; grid-template-columns: 1fr; gap: 24px; }
+  .stmt-top { display: flex; justify-content: space-between; gap: 24px; padding: 16px 18px; flex-wrap: wrap; font-size: 14.5px; }
+  table.summary { width: auto; min-width: 320px; font-size: 14px; }
+  table.summary td { padding: 4px 10px; border-bottom: none; }
+  table.summary tr.endbal td { border-top: 1px solid var(--line); font-weight: 700; }
+  .stmt-sec { padding: 10px 18px 4px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: #fafbfb; border-top: 1px solid var(--line); }
+  tr.total td { font-weight: 600; }
+  .reg-title { padding: 14px 18px 6px; text-align: center; font-weight: 700; font-size: 15px; }
+  .reg-title span { font-weight: 400; color: var(--muted); font-size: 13.5px; }
+  .scroll { overflow-x: auto; }
+  .reg table { min-width: 760px; font-size: 14px; }
+  .reg th, .reg td { padding: 9px 12px; }
+  .notes { list-style: none; margin: 0; padding: 12px 18px 16px; font-size: 14px; color: #3b4653; }
+  .notes li { padding: 4px 0; }
+  .notes .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; border: 1px solid var(--line); }
+  .notes .sw.dup { background: #fbefed; border-color: #e3b7ae; }
+  .notes .sw.miss { background: #f1f8f5; border-color: #b6d6cb; }
+  .notes .sw.fix { background: #fdf8ec; border-color: #e6d3a3; }
+  .reg .st-m { display: none; }
+
+  @media (max-width: 560px) {
+    .reg table { min-width: 0; width: 100%; font-size: 12.5px; }
+    .reg th, .reg td { padding: 7px 5px; }
+    .reg .memo, .reg .ref { display: none; }
+  }
+  .reg-cards { display: none; }
+  @media (max-width: 420px) {
+    .reg .scroll { display: none; }
+    .reg-cards { display: block; padding: 4px 12px 8px; }
+    .reg-card { padding: 10px 0; border-bottom: 1px solid #eef0f2; }
+    .reg-card:last-child { border-bottom: none; }
+    .reg-card .top { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+    .reg-card .top .payee { text-align: right; }
+    .reg-card .nums { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 13px; color: #3b4653; font-variant-numeric: tabular-nums; }
+    .reg-card.dup { background: #fbefed; margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+    .reg-card.fix { background: #fdf8ec; margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+    .reg-card.miss { background: #f1f8f5; margin: 0 -12px; padding-left: 12px; padding-right: 12px; color: #2f5d4e; font-style: italic; font-size: 13px; }
+  }
+  .was { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+  .billing { border-top: 1px solid var(--line); margin: 0 0 18px; padding-top: 12px; font-size: 14.5px; }
+  .billing p { margin: 6px 0 2px; }
+  .billing ul { margin: 4px 0 10px; }
+  .billing li { padding: 3px 0 3px 26px; font-size: 14.5px; color: #3b4653; }
+  .billing li::before { content: "·"; color: var(--muted); }
+  footer.site .legal-links a { font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true"></span>MonthClose</a>
+    <nav class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#output">What you get</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn" href="#founding">Founding members</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO (includes the three steps, shown once) -->
+  <div class="hero" id="how">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="status"><span class="dot" aria-hidden="true"></span>In development <span class="sep">·</span> Founding members</div>
+        <p class="audience">For independent bookkeepers on QuickBooks Online who upload bank files by hand</p>
+        <h1>Two files in. One finished file out, for you to upload to QuickBooks Online.</h1>
+        <p class="lead">Upload the bank or credit card statement for one account and one month, plus that account’s transaction detail from QuickBooks Online. You get back the complete, correct transactions for that month, matching the statement, as one finished file for QuickBooks.</p>
+        <div class="cta-row">
+          <a class="btn" href="#founding">Become a founding member · $15</a>
+          <a class="btn secondary" href="#note">Why I’m building this</a>
+        </div>
+        <p class="small-note">No connection to QuickBooks. Nothing to install. MonthClose is in development. Prepaying now makes you a founding member: you can use it once it’s ready, and if it doesn’t launch, you get a full refund.</p>
+      </div>
+
+      <div class="flow" aria-label="How it works: two files in, one finished file out">
+        <div class="flow-step">
+          <div class="n">1</div>
+          <div>
+            <h3>Upload two files</h3>
+            <p>The statement for one account and one month, and that account’s transaction detail exported from QuickBooks Online.</p>
+            <div class="file">
+              <div class="ico pdf">PDF</div>
+              <div><div class="name">Bank or card statement</div><div class="meta">One account, one month · PDF or CSV</div></div>
+            </div>
+            <div class="file">
+              <div class="ico xls">XLS</div>
+              <div><div class="name">QuickBooks Online transaction detail</div><div class="meta">Same account, same month · Excel or CSV export</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="flow-connector" aria-hidden="true"></div>
+        <div class="flow-step">
+          <div class="n">2</div>
+          <div>
+            <h3>MonthClose matches them</h3>
+            <p>It checks the statement against the QuickBooks register for that account, line by line. Transactions on the statement that never made it into QuickBooks are added, duplicates from a feed reconnect are left out, and amounts or signs that don’t match the statement are corrected.</p>
+          </div>
+        </div>
+        <div class="flow-connector" aria-hidden="true"></div>
+        <div class="flow-step">
+          <div class="n">3</div>
+          <div>
+            <h3>Download one finished file</h3>
+            <p>The complete, correct transactions for that account and month, matching the statement, in one finished file for QuickBooks Online.</p>
+            <div class="file out">
+              <div class="ico csv">CSV</div>
+              <div><div class="name">Finished transactions for&nbsp;the&nbsp;month</div><div class="meta">CSV (Date, Description, Amount)<br>or QBO/OFX</div></div>
+              <span class="tag">Ready to upload</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- A NOTE -->
+  <section class="alt" id="note">
+    <div class="wrap note">
+      <h2>A short note on why this exists</h2>
+      <p>Hi, I’m the person building MonthClose. I’ll be honest up front: I’m not a bookkeeper.</p>
+      <p>The idea came from reading bookkeepers’ comments on Reddit. I kept seeing the same thing. Some people don’t love bank feeds. Some feeds keep disconnecting, so people stopped reconnecting them and switched to downloading the statement or CSV from the bank once a month and uploading it themselves. That works. But one bookkeeper wrote that manual CSV uploads take “an hour per client at month end.”</p>
+      <p>So the idea is simple: take the bank statement and the register you export from QuickBooks, check them against each other the way you do before you reconcile, and hand back one finished file with that month’s transactions.</p>
+      <p>To be honest about where things stand: MonthClose is in development, so you can’t use it yet. You can prepay $15 now to become a founding member. You’ll be able to use it once it’s ready. If MonthClose doesn’t launch, founding members get a full refund.</p>
+      <p class="ask">Because I’m not a bookkeeper, I may have got parts of this wrong, like how much of that hour the matching actually takes, or what happens when the file goes back into QuickBooks. If so, I’d really like to hear it. Tell me where I’ve got it wrong. You can email me at <a href="mailto:jlwqkjqyeyeeqopek@gmail.com">jlwqkjqyeyeeqopek@gmail.com</a>.</p>
+      <p class="ask">If you’re open to it, you can also email me at <a href="mailto:jlwqkjqyeyeeqopek@gmail.com">jlwqkjqyeyeeqopek@gmail.com</a> with a past month that didn’t match: the bank statement, the QuickBooks register export from before you fixed it, and the corrected file you ended up uploading. If you’re willing to share them, I’ll respect your privacy. The files will only be used to test the product.</p>
+      <p class="sig">Thanks for reading this far.</p>
+    </div>
+  </section>
+
+  <!-- WHO -->
+  <section id="who">
+    <div class="wrap">
+      <h2>Who this is for, and who it isn’t for</h2>
+      <p class="sub">I’d rather say this up front than have you find out later.</p>
+      <div class="two-col">
+        <div class="panel for">
+          <h3>This is for you if…</h3>
+          <ul>
+            <li>You’re an independent bookkeeper using QuickBooks Online.</li>
+            <li>A client’s bank feed disconnected and came back, and now some transactions are in there twice.</li>
+            <li>The feed quietly skipped a few days, or longer, and you only noticed when you checked the statement.</li>
+            <li>You download the statement and the QuickBooks register and compare them yourself, often line by line in Excel.</li>
+            <li>You upload bank files by hand each month, and it eats into your month-end time for every client.</li>
+            <li>You’d rather not connect another app to your clients’ QuickBooks.</li>
+          </ul>
+        </div>
+        <div class="panel not">
+          <h3>This isn’t for you if…</h3>
+          <ul>
+            <li>Your bank feeds work fine and you’d rather keep them. That’s completely fair.</li>
+            <li>You want a tool that connects to QuickBooks and syncs on its own. MonthClose doesn’t connect to anything.</li>
+            <li>You need something you can use today. MonthClose is still in development and isn’t ready to use yet.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OUTPUT: worked example in bookkeeper terms -->
+  <section class="alt" id="output">
+    <div class="wrap">
+      <h2>An example: one checking account, November</h2>
+      <p class="sub">The bank feed disconnected and reconnected during the month. Here’s what the two files you upload look like, and the one file you get back. All rows are made-up sample data.</p>
+
+      <div class="ex-stack">
+        <div class="table-card stmt">
+          <div class="table-head">
+            <span class="fname">1 · Bank statement (PDF), Business Checking ····4821</span>
+            <span class="sample">Sample data</span>
+          </div>
+          <div class="stmt-top">
+            <div><strong>Business Checking ····4821</strong><br>November 01, 2026 through November 30, 2026</div>
+            <table class="summary">
+              <tbody>
+                <tr><td>Beginning Balance</td><td class="amt">$8,426.17</td></tr>
+                <tr><td>Deposits and Additions</td><td class="amt">3,525.00</td></tr>
+                <tr><td>Checks Paid</td><td class="amt">-750.00</td></tr>
+                <tr><td>ATM &amp; Debit Card Withdrawals</td><td class="amt">-140.63</td></tr>
+                <tr><td>Electronic Withdrawals</td><td class="amt">-142.10</td></tr>
+                <tr><td>Fees</td><td class="amt">-15.00</td></tr>
+                <tr class="endbal"><td>Ending Balance</td><td class="amt">$10,903.44</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="stmt-sec">Deposits and Additions</div>
+          <table>
+            <thead><tr><th>Date</th><th>Description</th><th class="amt">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>11/02</td><td>Orig CO Name: Harbor &amp; Pine LLC Descr: Payment Sec: CCD</td><td class="amt">2,400.00</td></tr>
+              <tr><td>11/21</td><td>Remote Online Deposit 1</td><td class="amt">1,125.00</td></tr>
+              <tr class="total"><td></td><td>Total Deposits and Additions</td><td class="amt">$3,525.00</td></tr>
+            </tbody>
+          </table>
+          <div class="stmt-sec">Checks Paid</div>
+          <table>
+            <thead><tr><th>Check No.</th><th>Date Paid</th><th class="amt">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>1043</td><td>11/12</td><td class="amt">750.00</td></tr>
+              <tr class="total"><td></td><td>Total Checks Paid</td><td class="amt">$750.00</td></tr>
+            </tbody>
+          </table>
+          <div class="stmt-sec">ATM &amp; Debit Card Withdrawals</div>
+          <table>
+            <thead><tr><th>Date</th><th>Description</th><th class="amt">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>11/04</td><td>Card Purchase 11/03 Office Depot #1182</td><td class="amt">86.43</td></tr>
+              <tr><td>11/18</td><td>Card Purchase 11/17 Fuel Stop</td><td class="amt">54.20</td></tr>
+              <tr class="total"><td></td><td>Total ATM &amp; Debit Card Withdrawals</td><td class="amt">$140.63</td></tr>
+            </tbody>
+          </table>
+          <div class="stmt-sec">Electronic Withdrawals</div>
+          <table>
+            <thead><tr><th>Date</th><th>Description</th><th class="amt">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>11/07</td><td>Orig CO Name: City Water Utility Descr: Bill Pay Sec: PPD</td><td class="amt">142.10</td></tr>
+              <tr class="total"><td></td><td>Total Electronic Withdrawals</td><td class="amt">$142.10</td></tr>
+            </tbody>
+          </table>
+          <div class="stmt-sec">Fees</div>
+          <table>
+            <thead><tr><th>Date</th><th>Description</th><th class="amt">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>11/27</td><td>Monthly Service Fee</td><td class="amt">15.00</td></tr>
+              <tr class="total"><td></td><td>Total Fees</td><td class="amt">$15.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-card reg">
+          <div class="table-head">
+            <span class="fname">2 · Register.xls, exported from the QuickBooks Online register</span>
+            <span class="sample">Sample data</span>
+          </div>
+          <div class="reg-title">Harbor &amp; Pine LLC<br>Register: Checking ····4821<br><span>From 11/01/2026 to 11/30/2026</span></div>
+          <div class="scroll">
+          <table>
+            <thead><tr><th>Date</th><th class="ref">Ref No.</th><th>Payee</th><th class="memo">Memo</th><th class="amt">Payment</th><th class="amt">Deposit</th><th class="amt">Balance</th></tr></thead>
+            <tbody>
+              <tr><td>11/02/2026</td><td class="ref"></td><td>Harbor &amp; Pine LLC</td><td class="memo">Orig CO Name: Harbor &amp; Pine LLC</td><td class="amt"></td><td class="amt">2,400.00</td><td class="amt">10,826.17</td></tr>
+              <tr><td>11/04/2026</td><td class="ref"></td><td>Office Depot</td><td class="memo">Card Purchase Office Depot #1182</td><td class="amt">86.43</td><td class="amt"></td><td class="amt">10,739.74</td></tr>
+              <tr class="dup"><td>11/04/2026</td><td class="ref"></td><td>Office Depot<span class="st-m bad">Duplicate after the reconnect</span></td><td class="memo">Card Purchase Office Depot #1182</td><td class="amt">86.43</td><td class="amt"></td><td class="amt">10,653.31</td></tr>
+              <tr class="miss"><td colspan="7">11/07/2026 · City Water Utility · 142.10 is on the statement, but not in the register</td></tr>
+              <tr><td>11/12/2026</td><td class="ref">1043</td><td>Westbrook Properties</td><td class="memo">November rent</td><td class="amt">750.00</td><td class="amt"></td><td class="amt">9,903.31</td></tr>
+              <tr class="fixed"><td>11/18/2026</td><td class="ref"></td><td>Fuel Stop<span class="st-m bad">Entered as a deposit; the statement shows a withdrawal</span></td><td class="memo">Card Purchase Fuel Stop</td><td class="amt"></td><td class="amt">54.20</td><td class="amt">9,957.51</td></tr>
+              <tr><td>11/21/2026</td><td class="ref"></td><td></td><td class="memo">Remote Online Deposit 1</td><td class="amt"></td><td class="amt">1,125.00</td><td class="amt">11,082.51</td></tr>
+              <tr><td>11/27/2026</td><td class="ref"></td><td></td><td class="memo">Monthly Service Fee</td><td class="amt">15.00</td><td class="amt"></td><td class="amt">11,067.51</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <div class="reg-cards">
+            <div class="reg-card">
+              <div class="top"><span>11/02/2026</span><span class="payee">Harbor &amp; Pine LLC</span></div>
+              <div class="nums"><span>Deposit 2,400.00</span><span>Balance 10,826.17</span></div>
+            </div>
+            <div class="reg-card">
+              <div class="top"><span>11/04/2026</span><span class="payee">Office Depot</span></div>
+              <div class="nums"><span>Payment 86.43</span><span>Balance 10,739.74</span></div>
+            </div>
+            <div class="reg-card dup">
+              <div class="top"><span>11/04/2026</span><span class="payee">Office Depot</span></div>
+              <div class="nums"><span>Payment 86.43</span><span>Balance 10,653.31</span></div>
+            </div>
+            <div class="reg-card miss">11/07/2026 · City Water Utility · 142.10 is on the statement, but not in the register</div>
+            <div class="reg-card">
+              <div class="top"><span>11/12/2026</span><span class="payee">Westbrook Properties · 1043</span></div>
+              <div class="nums"><span>Payment 750.00</span><span>Balance 9,903.31</span></div>
+            </div>
+            <div class="reg-card fix">
+              <div class="top"><span>11/18/2026</span><span class="payee">Fuel Stop</span></div>
+              <div class="nums"><span>Deposit 54.20</span><span>Balance 9,957.51</span></div>
+            </div>
+            <div class="reg-card">
+              <div class="top"><span>11/21/2026</span><span class="payee">Remote Online Deposit 1</span></div>
+              <div class="nums"><span>Deposit 1,125.00</span><span>Balance 11,082.51</span></div>
+            </div>
+            <div class="reg-card">
+              <div class="top"><span>11/27/2026</span><span class="payee">Monthly Service Fee</span></div>
+              <div class="nums"><span>Payment 15.00</span><span>Balance 11,067.51</span></div>
+            </div>
+          </div>
+          <ul class="notes">
+            <li><span class="sw dup"></span>11/04 Office Depot, 86.43, is in the register twice. The second one came in when the feed reconnected.</li>
+            <li><span class="sw miss"></span>11/07 City Water Utility, 142.10, is on the statement but missing from the register.</li>
+            <li><span class="sw fix"></span>11/18 Fuel Stop, 54.20, is entered as a deposit. On the statement it is a withdrawal.</li>
+            <li>Because of these, the register ends November at 11,067.51, while the statement ends at 10,903.44.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ex-arrow" aria-hidden="true">↓</div>
+
+      <div class="ex-out">
+        <div>
+          <h3>3 · The file you get back</h3>
+          <p class="sub">One finished file with every transaction on the November statement, in the CSV layout QuickBooks Online accepts for bank transaction upload. Not an exception list, not a checklist, not a report you still have to work through.</p>
+          <ul class="checks">
+            <li>City Water Utility, which was missing from the register, is in the file.</li>
+            <li>The duplicate Office Depot from the reconnect is not.</li>
+            <li>Fuel Stop is a withdrawal, as the statement shows.</li>
+            <li>The file adds up to the statement: 8,426.17 + 3,525.00 − 1,047.73 = 10,903.44, the ending balance.</li>
+          </ul>
+        </div>
+        <div class="table-card">
+          <div class="table-head">
+            <span class="fname">checking-4821_2026-11_finished.csv</span>
+            <span class="sample">Sample data</span>
+          </div>
+          <table>
+            <thead><tr><th>Date</th><th>Description</th><th class="amt">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>11/02/2026</td><td>Orig CO Name: Harbor &amp; Pine LLC Descr: Payment Sec: CCD</td><td class="amt pos">2,400.00</td></tr>
+              <tr><td>11/04/2026</td><td>Card Purchase 11/03 Office Depot #1182</td><td class="amt neg">-86.43</td></tr>
+              <tr class="added"><td>11/07/2026</td><td>Orig CO Name: City Water Utility Descr: Bill Pay Sec: PPD</td><td class="amt neg">-142.10</td></tr>
+              <tr><td>11/12/2026</td><td>Check 1043</td><td class="amt neg">-750.00</td></tr>
+              <tr class="fixed"><td>11/18/2026</td><td>Card Purchase 11/17 Fuel Stop</td><td class="amt neg">-54.20</td></tr>
+              <tr><td>11/21/2026</td><td>Remote Online Deposit 1</td><td class="amt pos">1,125.00</td></tr>
+              <tr><td>11/27/2026</td><td>Monthly Service Fee</td><td class="amt neg">-15.00</td></tr>
+            </tbody>
+          </table>
+          <div class="legend">
+            <span class="l-add">Added: on the statement, missing in QuickBooks</span>
+            <span class="l-fix">Corrected to match the statement</span>
+          </div>
+          <div class="table-foot">Shading is only here to show what changed. The file itself is plain Date, Description, Amount.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRIVACY -->
+  <section id="privacy">
+    <div class="wrap">
+      <h2>Data privacy</h2>
+      <p class="sub">MonthClose works with files you already have. It doesn’t connect to QuickBooks, your bank, or any other app, and your files are never shared or disclosed.</p>
+      <div class="privacy">
+        <div class="pcard">
+          <h3>Files only</h3>
+          <p>You upload the statement and the export. No QuickBooks login, no bank login, no app authorization.</p>
+        </div>
+        <div class="pcard">
+          <h3>Never shared or disclosed</h3>
+          <p>The files you upload are used only to produce the finished file for that account and month. They are not shared, sold, or disclosed to anyone else.</p>
+        </div>
+        <div class="pcard">
+          <h3>Fits how you already work</h3>
+          <p>You keep downloading statements and uploading to QuickBooks the way you do now. MonthClose just gets the file ready.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUOTES -->
+  <section class="alt" id="voices">
+    <div class="wrap">
+      <h2>Why some bookkeepers moved to monthly files</h2>
+      <p class="sub">Public comments from Reddit, quoted as written. These people aren’t customers, and they aren’t endorsing MonthClose.</p>
+      <div class="quotes">
+        <blockquote>
+          <p>“I frankly hate bank feeds. I just download the transactions via CSV format on Excel and upload them myself.”</p>
+          <footer>u/Christen0526 · r/bookkeeping</footer>
+        </blockquote>
+        <blockquote>
+          <p>“I stopped relinking my Amex after the third disconnect and just pull the CSV from the Amex site once a month now.”</p>
+          <footer>u/e_oboh · r/bookkeeping</footer>
+        </blockquote>
+        <blockquote>
+          <p>“i have tried manual CSV uploads which works but takes an hour per client at month end”</p>
+          <footer>A bookkeeper in Pennsylvania · r/quickbooksonline, Dec 6, 2026</footer>
+        </blockquote>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOUNDING -->
+  <section id="founding">
+    <div class="wrap">
+      <div class="founding">
+        <h2>Founding members</h2>
+        <p class="intro">MonthClose is in development, so you can’t use it yet. You can prepay $15 now to become a founding member, and you’ll be able to use it once it’s ready. There’s no launch date yet. I’ll email founding members as soon as it’s ready. If MonthClose doesn’t launch, founding members get a full refund.</p>
+
+        <div class="choices">
+          <!-- primary: prepay -->
+          <div class="choice primary">
+            <p class="label">Founding price</p>
+            <div class="price">$15 <small>now</small></div>
+            <p class="was">Expected regular price <s>$29 / month</s> · about 50% off</p>
+            <ul>
+              <li>You pay $15 now. That $15 is your first month of use. This first month starts on the day MonthClose launches, not on the day you prepay.</li>
+              <li>After that first month, the founding price is $15 per month. It is locked for your first 6 months of use. Those 6 months start on the day MonthClose launches.</li>
+              <li>Founding members get access first when it’s ready.</li>
+            </ul>
+            <div class="billing">
+              <p><strong>Billing and cancellation</strong></p>
+              <ul>
+                <li>You pay the $15 prepayment now. It pays for your first month of use, which starts on the day MonthClose launches.</li>
+                <li>While MonthClose is in development, you won’t be charged again.</li>
+                <li>The next $15 charge is one month after launch. After that, it renews every month until you cancel. For your first 6 months of use, starting on launch day, each month is $15. Before those 6 months end, I’ll email you the price for later months.</li>
+                <li>Before launch, cancel by emailing <a href="mailto:jlwqkjqyeyeeqopek@gmail.com">jlwqkjqyeyeeqopek@gmail.com</a> from the email you used to prepay. After launch, you can cancel yourself in MonthClose, the same way you cancel other tools. You won’t be charged again after you cancel.</li>
+              </ul>
+              <p><strong>Refunds</strong></p>
+              <ul>
+                <li>If MonthClose doesn’t launch, you get a full refund of what you paid.</li>
+                <li>If you cancel before it launches, I’ll refund your $15 prepayment.</li>
+                <li>After launch, if you want a refund of your $15 prepayment, email me within 14 days of the day MonthClose launches and I’ll refund it. For a later monthly payment, email me within 14 days of that payment and I’ll refund it.</li>
+                <li>To ask for a refund, email <a href="mailto:jlwqkjqyeyeeqopek@gmail.com">jlwqkjqyeyeeqopek@gmail.com</a> with the email you used to pay. I’ll reply within 2 business days.</li>
+              </ul>
+            </div>
+            <form id="prepay-form" autocomplete="on">
+              <label for="prepay-email">Your email</label>
+              <input id="prepay-email" name="email" type="email" required placeholder="you@example.com">
+              <label for="prepay-clients">Roughly how many clients do you upload bank files for by hand each month? <span class="opt">(optional)</span></label>
+              <input id="prepay-clients" name="clients" type="text" inputmode="numeric" placeholder="e.g. 5">
+              <button class="btn" type="submit">Prepay $15 as a founding member</button>
+              <p class="fine" id="prepay-status" role="status"></p>
+            </form>
+            <p class="fine">If MonthClose doesn’t launch, founding members get a full refund. If you cancel before it launches, I’ll refund your $15 prepayment. Full details are in the <a href="terms.html">Terms of Service</a>.</p>
+          </div>
+
+          <!-- secondary: free email -->
+          <div class="choice secondary">
+            <p class="label">Not ready to pay?</p>
+            <h3>Leave your email and I’ll tell you when it’s ready.</h3>
+            <p class="desc">No payment. I’ll only email you about MonthClose.</p>
+            <form id="wait-form" autocomplete="on">
+              <label for="wait-email">Your email</label>
+              <input id="wait-email" name="email" type="email" required placeholder="you@example.com">
+              <label for="wait-clients">Roughly how many clients do you upload bank files for by hand each month? <span class="opt">(optional)</span></label>
+              <input id="wait-clients" name="clients" type="text" inputmode="numeric" placeholder="e.g. 5">
+              <button class="btn quiet" type="submit">Let me know when it’s ready</button>
+              <p class="fine" id="wait-status" role="status"></p>
+            </form>
+            <p class="fine">Leaving your email doesn’t reserve a founding price.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="alt" id="faq">
+    <div class="wrap faq">
+      <h2>Questions</h2>
+
+      <details open>
+        <summary>Which file types can I upload?</summary>
+        <p>The bank or credit card statement as PDF or CSV, and the account’s transaction detail exported from QuickBooks Online as Excel or CSV.</p>
+      </details>
+
+      <details>
+        <summary>What does the output look like?</summary>
+        <p>One file with the complete, correct transactions for that account and month, matching the statement. It’s a CSV with Date, Description and Amount, or a QBO/OFX file, both of which QuickBooks Online accepts for bank transaction upload. QuickBooks Online accepts CSV, QBO, OFX and TXT uploads, up to 1,000 lines and 350 KB per file. Uploaded transactions land in For Review.</p>
+      </details>
+
+      <details>
+        <summary>Do I need to disconnect my bank feed?</summary>
+        <p>Only if the account is connected. Once a bank account is connected, QuickBooks Online pulls in transactions automatically, about once a day. If you use MonthClose for that account, disconnect its feed so the same transactions aren’t pulled in again. Then upload the finished file from MonthClose each month.</p>
+      </details>
+
+      <details>
+        <summary>Does it connect to my QuickBooks?</summary>
+        <p>No. MonthClose doesn’t connect to QuickBooks or any other app. It only works with the two files you upload.</p>
+      </details>
+
+      <details>
+        <summary>Is this a reconciliation or a list of problems?</summary>
+        <p>No. You don’t get a list of exceptions to fix. You get the finished transactions for the month, ready to upload.</p>
+      </details>
+
+      <details>
+        <summary>What does prepaying get me?</summary>
+        <p>You pay $15 now. That $15 is your first month of use, and this first month starts on the day MonthClose launches, not on the day you prepay. After that first month, the founding price is $15 per month, locked for your first 6 months of use. Those 6 months start on launch day. Founding members get access first when it’s ready.</p>
+      </details>
+
+      <details>
+        <summary>Is this a monthly subscription? How do I cancel?</summary>
+        <p>Yes. You pay the $15 prepayment now. It pays for your first month of use, which starts on the day MonthClose launches. While MonthClose is in development, you won’t be charged again. The next $15 charge is one month after launch. After that, the subscription renews every month until you cancel. For your first 6 months of use, starting on launch day, each month is $15. Before launch, cancel by emailing <a href="mailto:jlwqkjqyeyeeqopek@gmail.com">jlwqkjqyeyeeqopek@gmail.com</a> from the email you used to prepay. After launch, you can cancel yourself in MonthClose, the same way you cancel other tools.</p>
+      </details>
+
+      <details>
+        <summary>How do refunds work?</summary>
+        <p>If MonthClose doesn’t launch, founding members get a full refund of what they paid. If you cancel before it launches, I’ll refund your $15 prepayment. After launch, if you want a refund of your $15 prepayment, email me within 14 days of the day MonthClose launches and I’ll refund it. For a later monthly payment, email me within 14 days of that payment and I’ll refund it. To ask for a refund, email <a href="mailto:jlwqkjqyeyeeqopek@gmail.com">jlwqkjqyeyeeqopek@gmail.com</a> with the email you used to pay. The full rules are in the <a href="terms.html">Terms of Service</a>.</p>
+      </details>
+
+      <details>
+        <summary>When can I use it?</summary>
+        <p>MonthClose is in development, so you can’t use it yet, and there’s no launch date yet. If you prepay $15 now, you’re a founding member, and I’ll email you as soon as it’s ready. If MonthClose doesn’t launch, founding members get a full refund.</p>
+      </details>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p><strong>MonthClose</strong> · Two files in, one finished file out. In development; founding members can use it once it’s ready.</p>
+    <p class="legal-links"><a href="terms.html">Terms of Service</a> · <a href="privacy.html">Privacy Policy</a></p>
+    <p>Email: <a href="mailto:jlwqkjqyeyeeqopek@gmail.com">jlwqkjqyeyeeqopek@gmail.com</a></p>
+    <p>MonthClose is not affiliated with, endorsed by, or sponsored by Intuit Inc. QuickBooks is a trademark of Intuit Inc.</p>
+    <p>Reddit comments quoted above are public posts by their authors and are not endorsements.</p>
+  </div>
+</footer>
+
+
+<script>
+(function () {
+  var endpoint = "https://formsubmit.co/ajax/jlwqkjqyeyeeqopek@gmail.com";
+
+  function send(form, status, subject, source) {
+    var email = form.querySelector('input[name="email"]').value.trim();
+    var clients = form.querySelector('input[name="clients"]').value.trim();
+    if (!email) return;
+    status.textContent = "Sending…";
+    fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        email: email,
+        clients: clients || "(not answered)",
+        source: source,
+        _subject: subject,
+        _replyto: email
+      })
+    }).then(function (res) { return res.json(); }).then(function (data) {
+      if (data && (data.success === true || data.success === "true")) {
+        status.textContent = source === "waitlist"
+          ? "Thanks. I’ll email you when MonthClose is ready."
+          : "Thanks. I received your email.";
+        form.reset();
+      } else {
+        status.textContent = "That didn’t go through. Please email jlwqkjqyeyeeqopek@gmail.com.";
+      }
+    }).catch(function () {
+      status.textContent = "That didn’t go through. Please email jlwqkjqyeyeeqopek@gmail.com.";
+    });
+  }
+
+  document.getElementById("wait-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    send(event.target, document.getElementById("wait-status"), "MonthClose: let me know when it is ready", "waitlist");
+  });
+
+  var paymentUrl = "";
+
+  document.getElementById("prepay-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var form = event.target;
+    var status = document.getElementById("prepay-status");
+    var email = form.querySelector('input[name="email"]').value.trim();
+    var clients = form.querySelector('input[name="clients"]').value.trim();
+    if (!email) return;
+    status.textContent = "Sending…";
+    fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        email: email,
+        clients: clients || "(not answered)",
+        source: "prepay",
+        _subject: "MonthClose: founding member prepay details",
+        _replyto: email
+      })
+    }).then(function (res) { return res.json(); }).then(function (data) {
+      if (paymentUrl) {
+        window.location.href = paymentUrl;
+        return;
+      }
+      if (data && (data.success === true || data.success === "true")) {
+        status.textContent = "Thanks. I received your email.";
+        form.reset();
+      } else {
+        status.textContent = "That didn’t go through. Please email jlwqkjqyeyeeqopek@gmail.com.";
+      }
+    }).catch(function () {
+      if (paymentUrl) {
+        window.location.href = paymentUrl;
+        return;
+      }
+      status.textContent = "That didn’t go through. Please email jlwqkjqyeyeeqopek@gmail.com.";
+    });
+  });
+})();
+</script>
+</body>
+</html>
